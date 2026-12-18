@@ -90,6 +90,7 @@ function assistantHTML(m, i) {
       ${m.confidence ? `<span class="conf ${m.confidence}">${m.confidence} confidence</span>` : ""}
       ${m.safety ? `<span class="safety">⚠ Safety-critical</span>` : ""}
       <span>${esc(m.model || "")} · ${tok.i} in / ${tok.o} out tokens · ${usd(msgCost(m))}</span>
+      <button class="sharebtn" data-share="${i}" title="Email this answer">✉ Share</button>
       <span class="fb"><button data-fb="up" data-i="${i}" class="${m.feedback === "up" ? "on" : ""}" title="Helpful">👍</button><button data-fb="down" data-i="${i}" class="${m.feedback === "down" ? "on" : ""}" title="Not helpful">👎</button></span>
     </div>` : ""}</div>`;
 }
@@ -104,7 +105,7 @@ function renderMessages() {
   const conv = active(), msgs = conv?.messages || [];
   $("empty").style.display = msgs.length ? "none" : "block";
   $("convTitle").textContent = conv?.title || "New chat";
-  $("exportChat").style.visibility = msgs.length ? "visible" : "hidden";
+  $("exportChat").style.visibility = $("shareChat").style.visibility = msgs.length ? "visible" : "hidden";
   $("modelBadge").textContent = `${state.settings.provider === "openai" ? "OpenAI" : "Hugging Face"} · ${state.settings.model}`;
   $("messages").innerHTML = msgs.map((m, i) => m.role === "user" ? `<div class="msg user"><div class="bubble">${esc(m.content)}</div></div>` : assistantHTML(m, i)).join("");
   $("messages").scrollTop = $("messages").scrollHeight;
@@ -354,6 +355,7 @@ document.addEventListener("click", (e) => {
   if (d.rmup) { e.stopPropagation(); state.uploads = state.uploads.filter(u => u.doc !== d.rmup); store.set("so_uploads", state.uploads); return showDocList(); }
   const link = t.closest("#panelBody a[data-doc]"); if (link) return showDoc(link.dataset.doc);
   if (d.list) return showDocList();
+  if (d.share) return openShare(+d.share);
   if (d.fb) { const m = active()?.messages[+d.i]; if (m) { m.feedback = m.feedback === d.fb ? undefined : d.fb; saveConvs(); renderMessages(); } }
 });
 $("newChat").onclick = () => { state.activeId = null; renderSidebar(); renderMessages(); $("input").focus(); };
@@ -391,6 +393,133 @@ $("savePrices").onclick = () => {
   store.set("so_prices", state.prices); renderCost(); renderMessages();
 };
 $("resetUsage").onclick = () => { if (confirm("Delete all recorded token usage?")) { state.usage = []; store.set("so_usage", []); renderCost(); renderBudget(); } };
+
+// ---------- Gmail connector: Google OAuth in the browser -> SafeOps Gmail MCP server (/api/mcp) ----------
+const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.compose openid email";
+const gmail = { clientId: null, token: null, exp: 0, email: null, tokenClient: null, pending: null };
+Object.assign(gmail, JSON.parse(sessionStorage.getItem("so_gmail") || "{}"));
+fetch("/api/config").then(r => r.json()).then(c => { gmail.clientId = c.googleClientId; renderGmail(); }).catch(() => {});
+const gmailConnected = () => gmail.token && Date.now() < gmail.exp - 60e3;
+
+function renderGmail() {
+  const el = $("gmailStatus"); if (!el) return;
+  if (!gmail.clientId) {
+    el.className = "gmail";
+    el.innerHTML = `<span class="dotc"></span><span>Gmail connector not configured on this deployment. Use <b>Open in Gmail</b>, or ask the admin to set <code>GOOGLE_CLIENT_ID</code>.</span>`;
+  } else if (gmailConnected()) {
+    el.className = "gmail on";
+    el.innerHTML = `<span class="dotc"></span><span>Gmail connected${gmail.email ? ` as <b>${esc(gmail.email)}</b>` : ""} · via SafeOps Gmail MCP</span><button id="gmailDisconnect">Disconnect</button>`;
+  } else {
+    el.className = "gmail";
+    el.innerHTML = `<span class="dotc"></span><span>Gmail not connected</span><button id="gmailConnect" class="primary">Connect Gmail</button>`;
+  }
+  $("shareSend").disabled = $("shareDraft").disabled = !gmail.clientId;
+}
+const loadGis = () => window.google?.accounts?.oauth2 ? Promise.resolve() : new Promise((ok, bad) => {
+  const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = ok; s.onerror = () => bad(new Error("Could not load Google sign-in")); document.head.appendChild(s);
+});
+async function connectGmail() {
+  await loadGis();
+  return new Promise((resolve, reject) => {
+    gmail.tokenClient ||= google.accounts.oauth2.initTokenClient({
+      client_id: gmail.clientId, scope: GMAIL_SCOPE,
+      callback: async (resp) => {
+        const p = gmail.pending; gmail.pending = null;
+        if (resp.error) return p?.reject(new Error(`Google sign-in failed: ${resp.error_description || resp.error}`));
+        gmail.token = resp.access_token; gmail.exp = Date.now() + resp.expires_in * 1000;
+        try { gmail.email = (await (await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: `Bearer ${gmail.token}` } })).json()).email || null; } catch {}
+        sessionStorage.setItem("so_gmail", JSON.stringify({ token: gmail.token, exp: gmail.exp, email: gmail.email }));
+        renderGmail(); p?.resolve();
+      },
+      error_callback: (err) => { const p = gmail.pending; gmail.pending = null; p?.reject(new Error(err.type === "popup_closed" ? "Google sign-in window was closed." : `Google sign-in error: ${err.type}`)); },
+    });
+    gmail.pending = { resolve, reject };
+    gmail.tokenClient.requestAccessToken({ prompt: gmail.email ? "" : "consent", login_hint: gmail.email || undefined });
+  });
+}
+function disconnectGmail() {
+  if (gmail.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(gmail.token, () => {});
+  Object.assign(gmail, { token: null, exp: 0, email: null }); sessionStorage.removeItem("so_gmail"); renderGmail();
+}
+let rpcId = 0;
+async function mcpCall(method, params) {
+  const r = await fetch("/api/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${gmail.token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }) });
+  const d = await r.json();
+  if (d.error) throw new Error(d.error.message);
+  return d.result;
+}
+
+let shareIdx = null;
+function shareText(conv, onlyIdx) {
+  const msgs = conv.messages, out = [];
+  const pairs = [];
+  msgs.forEach((m, i) => { if (m.role === "assistant" && !m.error && (onlyIdx == null || i === onlyIdx)) pairs.push([msgs[i - 1], m]); });
+  for (const [q, a] of pairs) {
+    const ans = (a.content || "").split(/\n?\**FOLLOWUPS:?/i)[0].replace(/\*\*(.+?)\*\*/g, "$1").trim();
+    out.push(`QUESTION:\n${q?.content || ""}\n\nANSWER:\n${ans}` +
+      (a.sources?.length ? `\n\nSOURCES:\n${a.sources.map(s => `  [${s.n}] ${s.doc} > ${s.section}`).join("\n")}` : "") +
+      `\n\n${[a.confidence && `Confidence: ${a.confidence}`, a.safety && "Safety-critical: yes"].filter(Boolean).join(" | ")}`.trimEnd());
+  }
+  return `Hi,\n\nSharing ${pairs.length > 1 ? "a conversation" : "an answer"} from SafeOps, our oil & gas HSE assistant, for your review.\n\n` +
+    out.join("\n\n" + "-".repeat(48) + "\n\n") +
+    `\n\n${"-".repeat(48)}\nGenerated by SafeOps (AI) from HSE documents on ${new Date().toLocaleString()}. Please verify against site-specific procedures before acting.\n`;
+}
+function openShare(onlyIdx = null) {
+  const conv = active(); if (!conv) return;
+  shareIdx = onlyIdx;
+  $("shareTo").value = localStorage.getItem("so_share_to") || "";
+  $("shareCc").value = "";
+  const q = onlyIdx != null ? conv.messages[onlyIdx - 1]?.content : conv.title;
+  $("shareSubject").value = `SafeOps HSE: ${(q || conv.title).slice(0, 90)}`;
+  $("shareBody").value = shareText(conv, onlyIdx);
+  $("shareLog").textContent = ""; $("shareLog").className = "hint";
+  renderGmail(); $("share").showModal();
+}
+function shareFields() {
+  const to = $("shareTo").value.trim(), cc = $("shareCc").value.trim();
+  if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+(\s*,\s*[^\s@,]+@[^\s@,]+\.[^\s@,]+)*$/.test(to)) throw new Error("Enter a valid manager email address.");
+  localStorage.setItem("so_share_to", to);
+  return { to, cc, subject: $("shareSubject").value.trim() || "SafeOps HSE conversation", body: $("shareBody").value };
+}
+const shareLog = (t, cls = "") => { $("shareLog").textContent = t; $("shareLog").className = `hint ${cls}`; };
+async function shareViaMcp(tool) {
+  let f; try { f = shareFields(); } catch (e) { return shareLog(e.message, "err"); }
+  const btns = [$("shareSend"), $("shareDraft")]; btns.forEach(b => b.disabled = true);
+  try {
+    if (!gmailConnected()) { shareLog("Connecting to Gmail – complete the Google sign-in popup…"); await connectGmail(); }
+    shareLog(`MCP → tools/call ${tool}…`);
+    const res = await mcpCall("tools/call", { name: tool, arguments: f });
+    const text = res.content?.map(c => c.text).join(" ") || "";
+    if (res.isError) {
+      if (/expired|not authori/i.test(text)) disconnectGmail();
+      throw new Error(text);
+    }
+    shareLog(`✓ ${text}`, "ok");
+    if (tool === "send_email") setTimeout(() => $("share").close(), 1800);
+  } catch (e) { shareLog(`✗ ${e.message}`, "err"); }
+  btns.forEach(b => b.disabled = !gmail.clientId);
+}
+$("shareChat").onclick = () => openShare(null);
+$("closeShare").onclick = () => $("share").close();
+$("shareSend").onclick = () => shareViaMcp("send_email");
+$("shareDraft").onclick = () => shareViaMcp("create_draft");
+$("shareCompose").onclick = async () => {
+  let f; try { f = shareFields(); } catch (e) { return shareLog(e.message, "err"); }
+  let body = f.body; const base = "https://mail.google.com/mail/?view=cm&fs=1";
+  const url = (b) => `${base}&to=${encodeURIComponent(f.to)}${f.cc ? `&cc=${encodeURIComponent(f.cc)}` : ""}&su=${encodeURIComponent(f.subject)}&body=${encodeURIComponent(b)}`;
+  if (url(body).length > 7500) { // Gmail compose links are limited in length
+    try { await navigator.clipboard.writeText(f.body); } catch {}
+    while (url(body + "\n\n[Truncated – the full text is on your clipboard; paste it here.]").length > 7500) body = body.slice(0, -200);
+    body += "\n\n[Truncated – the full text is on your clipboard; paste it here.]";
+  }
+  window.open(url(body), "_blank", "noopener");
+  shareLog("Opened Gmail in a new tab – review and press Send there.", "ok");
+};
+document.addEventListener("click", (e) => {
+  if (e.target.id === "gmailConnect") connectGmail().catch(err => shareLog(err.message, "err"));
+  if (e.target.id === "gmailDisconnect") disconnectGmail();
+});
 
 // voice input (Chrome / Edge / Safari)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

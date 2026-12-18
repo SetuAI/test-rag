@@ -23,7 +23,7 @@
   <div id="budgetBar" hidden></div>
   <header>
     <span id="convTitle">New chat</span>
-    <span class="hdr-right"><button id="exportChat" title="Export conversation as Markdown">⤓ Export</button><span id="modelBadge" class="badge"></span></span>
+    <span class="hdr-right"><button id="shareChat" title="Share this conversation by email">✉ Share</button><button id="exportChat" title="Export conversation as Markdown">⤓ Export</button><span id="modelBadge" class="badge"></span></span>
   </header>
   <section id="messages"></section>
   <div id="empty">
@@ -59,6 +59,21 @@
   <label>Daily budget alert (USD, 0 = off)<input id="budget" type="number" step="0.01" min="0"></label>
   <p class="hint">Your key is saved only in this browser (localStorage) and sent with each request to the app's serverless function, which forwards it to the provider. It is never stored on the server.</p>
   <div class="row"><button id="clearKey">Clear key</button><button id="saveSettings" class="primary">Save</button></div>
+</dialog>
+
+<dialog id="share" class="mid">
+  <div class="row between"><h2>✉ Share with your manager</h2><button id="closeShare">✕</button></div>
+  <div id="gmailStatus" class="gmail"></div>
+  <label>To <input id="shareTo" type="email" multiple placeholder="manager@company.com"></label>
+  <label>Cc (optional) <input id="shareCc" type="text" placeholder="hse-team@company.com"></label>
+  <label>Subject <input id="shareSubject"></label>
+  <label>Message <textarea id="shareBody" rows="14"></textarea></label>
+  <div id="shareLog" class="hint"></div>
+  <div class="row">
+    <button id="shareCompose" title="Opens Gmail in a new tab with this email filled in; you press Send there">Open in Gmail</button>
+    <button id="shareDraft">Save as Gmail draft</button>
+    <button id="shareSend" class="primary">Send via Gmail</button>
+  </div>
 </dialog>
 
 <dialog id="cost" class="wide">

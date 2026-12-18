@@ -39,3 +39,20 @@ Add a folder or Markdown file under `docs/` (using `# Title` and `## Section` he
 vercel dev        # local
 vercel --prod     # deploy
 ```
+
+## ✉ Gmail connector (MCP)
+`api/mcp.js` is a small **Gmail MCP server** (MCP Streamable HTTP, stateless JSON-RPC) with two tools:
+- `send_email {to, cc?, subject, body}`
+- `create_draft {to, cc?, subject, body}`
+
+In the app, click **✉ Share** in the header (whole conversation) or under an answer (that answer only). The dialog pre-fills a plain-text email for your manager, and remembers their address. Then:
+- **Send via Gmail** / **Save as Gmail draft**: signs you in with Google in a popup (scope `gmail.compose`), then calls the MCP tool with your access token. The token stays in your browser tab's session storage and the server never stores it.
+- **Open in Gmail**: opens Gmail's compose window pre-filled, so you press Send yourself. This needs no setup.
+
+### One-time setup for Send / Draft
+1. In Google Cloud Console, enable the **Gmail API**.
+2. Configure the **OAuth consent screen** (External, in Testing mode) and add the people who will use it as **test users**.
+3. Create an **OAuth client ID** of type **Web application**, with authorized JavaScript origin `https://test-example-oil-gas.vercel.app` (and `http://localhost:3000` for local use).
+4. Add it to Vercel: `vercel env add GOOGLE_CLIENT_ID production`, then redeploy.
+
+Any MCP client can use the server too: `POST /api/mcp` with `Authorization: Bearer <google access token>`.
