@@ -2,37 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PolicyPal – HR & IT Agentic RAG</title>
+<title>SafeOps – Oil & Gas HSE Agentic RAG</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <aside id="sidebar">
+  <div class="brand">🛢️ SafeOps <small>HSE Agentic RAG</small></div>
   <button id="newChat" class="primary">+ New chat</button>
+  <input id="convSearch" placeholder="Search conversations…">
   <div class="label">Past conversations</div>
   <ul id="convList"></ul>
   <div class="side-bottom">
-    <button id="openCost">Token cost calculator</button>
-    <button id="openSettings">Settings</button>
+    <button id="openDocs">📚 Documents & upload</button>
+    <button id="openCost">💲 Token cost calculator</button>
+    <button id="openSettings">⚙️ Settings</button>
   </div>
 </aside>
 
 <main>
-  <header><span id="convTitle">New chat</span><span id="modelBadge" class="badge"></span></header>
+  <div id="budgetBar" hidden></div>
+  <header>
+    <span id="convTitle">New chat</span>
+    <span class="hdr-right"><button id="exportChat" title="Export conversation as Markdown">⤓ Export</button><span id="modelBadge" class="badge"></span></span>
+  </header>
   <section id="messages"></section>
   <div id="empty">
-    <h1>HR & IT Policy Assistant</h1>
-    <p>An agentic RAG pipeline routes your question, retrieves policy sections, grades them, and answers with citations.</p>
+    <h1>Oil & Gas HSE Assistant</h1>
+    <p>Ask about HSE procedures, permit-to-work, confined space and hot work, OSHA PSM / API RP 75, or safety data sheets.<br>
+    Watch the agent route, retrieve, grade, rewrite and answer – with citations to the exact clause.</p>
     <div id="starter" class="chips"></div>
+    <p class="disclaimer">Demo using sample documents. Always follow your site-specific procedures.</p>
   </div>
   <div id="composer">
     <div id="followups" class="chips"></div>
     <div class="inputwrap">
       <ul id="autocomplete"></ul>
-      <textarea id="input" rows="1" placeholder="Ask about leave, benefits, travel, laptops, VPN, passwords…"></textarea>
+      <button id="mic" title="Voice input">🎤</button>
+      <textarea id="input" rows="1" placeholder="e.g. What gas readings are required before confined space entry?"></textarea>
       <button id="send" class="primary">Send</button>
     </div>
   </div>
 </main>
+
+<aside id="panel" hidden>
+  <div class="panel-head"><b id="panelTitle">Documents</b><button id="closePanel">✕</button></div>
+  <div id="panelBody"></div>
+</aside>
 
 <dialog id="settings">
   <h2>Settings</h2>
@@ -41,6 +56,7 @@
   </label>
   <label>Model <select id="model"></select></label>
   <label><span id="keyLabel">API key</span><input id="apiKey" type="password" placeholder="sk-… or hf_…"></label>
+  <label>Daily budget alert (USD, 0 = off)<input id="budget" type="number" step="0.01" min="0"></label>
   <p class="hint">Your key is saved only in this browser (localStorage) and sent with each request to the app's serverless function, which forwards it to the provider. It is never stored on the server.</p>
   <div class="row"><button id="clearKey">Clear key</button><button id="saveSettings" class="primary">Save</button></div>
 </dialog>

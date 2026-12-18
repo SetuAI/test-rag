@@ -1,31 +1,41 @@
-# test-rag — Agentic RAG over HR & IT Policies
+# SafeOps — Oil & Gas HSE Agentic RAG
 
-A runnable agentic RAG assistant for employee HR and IT policy questions. It has a plain JavaScript UI and a Vercel serverless backend.
+An agentic RAG assistant over oil & gas HSE documents, with a plain JavaScript UI and a Vercel serverless backend. Live at https://test-example-oil-gas.vercel.app
 
-## Features
-- **Bring your own key**: works with an OpenAI API key or a Hugging Face token (Inference Providers). The key is kept in your browser's localStorage and is never stored on the server.
-- **Agentic pipeline** (`api/chat.js`):
-  1. **Router**: classifies the question as HR / IT / BOTH / out of scope and writes standalone search queries.
-  2. **Retriever**: BM25 search over policy sections, filtered by domain.
-  3. **Grader**: the LLM keeps only the passages that are relevant.
-  4. **Rewriter**: if nothing is relevant, rewrites the query and retries once.
-  5. **Answer**: a grounded answer with `[n]` citations plus 3 predicted follow-up questions.
-- **Predictive questions**: autocomplete while typing (↑/↓, Tab, Enter), starter questions, and follow-up chips after each answer.
-- **Past conversations**: a ChatGPT-style sidebar (stored in localStorage).
-- **Token cost calculator**: input and output tokens per pipeline step and model, with costs broken down day-wise and hour-wise. Prices are editable.
+> Built on sample documents for demonstration. Always follow your site-specific procedures.
 
-## Documents
-Sample policies are in `docs/hr` and `docs/it`. To use your own, add Markdown files with `# Title` and `## Section` headings, then run:
+## Document corpus (`docs/`)
+| Domain | Documents |
+|---|---|
+| HSE | HSE Management System Manual (Stop Work Authority, JSA, PPE, incidents, emergency response, environment, training) |
+| PERMITS | Permit-to-Work (roles, lifecycle, LOTO, SIMOPS) · Confined Space Entry · Hot Work |
+| REGULATORY | OSHA PSM (29 CFR 1910.119) guidance · API RP 75 / BSEE SEMS guidance |
+| SDS | Hydrogen sulphide · Natural gas (methane) · Crude oil · Methanol |
+
+Add a folder or Markdown file under `docs/` (using `# Title` and `## Section` headings) and redeploy; `npm run ingest` rebuilds the index.
+
+## Agentic pipeline (`api/chat.js`, streamed as NDJSON)
+1. **Route**: picks the domains, writes search queries, and flags safety-critical questions.
+2. **Retrieve**: BM25 search over the built-in sections plus any documents you uploaded.
+3. **Grade**: the LLM keeps or drops each section (shown as score bars).
+4. **Rewrite**: if nothing is relevant, rewrites the query with HSE terms and retries.
+5. **Answer**: streamed token by token, with `[n]` citations, a ⚠ safety reminder when needed, and 3 predicted follow-up questions.
+
+## UI features
+- Live pipeline animation as each agent step runs
+- Streaming answers
+- Clickable citations that open the source document with the clause highlighted
+- Retrieval score bars (kept / dropped), confidence badge and safety-critical badge
+- Document explorer, plus **upload PDF / MD / TXT** (indexed in the browser and searched with each question)
+- Predictive questions: autocomplete, starter chips and follow-up chips
+- ChatGPT-style history with search; export a conversation to Markdown
+- 👍 / 👎 feedback, plus a "Helpful %" figure in the cost dashboard
+- Token cost calculator: input and output tokens, day-wise and hour-wise cost, by model and step, editable prices
+- Daily budget alert and voice input
+- Works with an **OpenAI API key** or a **Hugging Face token**; the key stays in your browser
+
+## Run / deploy
 ```bash
-npm run ingest   # writes api/_index.json (also runs on every Vercel build)
-```
-
-## Run locally
-```bash
-npm i -g vercel && vercel dev   # open http://localhost:3000
-```
-
-## Deploy
-```bash
-vercel --prod
+vercel dev        # local
+vercel --prod     # deploy
 ```
