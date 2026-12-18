@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolicyPal – HR & IT Agentic RAG</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<aside id="sidebar">
+  <button id="newChat" class="primary">+ New chat</button>
+  <div class="label">Past conversations</div>
+  <ul id="convList"></ul>
+  <div class="side-bottom">
+    <button id="openCost">Token cost calculator</button>
+    <button id="openSettings">Settings</button>
+  </div>
+</aside>
+
+<main>
+  <header><span id="convTitle">New chat</span><span id="modelBadge" class="badge"></span></header>
+  <section id="messages"></section>
+  <div id="empty">
+    <h1>HR & IT Policy Assistant</h1>
+    <p>An agentic RAG pipeline routes your question, retrieves policy sections, grades them, and answers with citations.</p>
+    <div id="starter" class="chips"></div>
+  </div>
+  <div id="composer">
+    <div id="followups" class="chips"></div>
+    <div class="inputwrap">
+      <ul id="autocomplete"></ul>
+      <textarea id="input" rows="1" placeholder="Ask about leave, benefits, travel, laptops, VPN, passwords…"></textarea>
+      <button id="send" class="primary">Send</button>
+    </div>
+  </div>
+</main>
+
+<dialog id="settings">
+  <h2>Settings</h2>
+  <label>Provider
+    <select id="provider"><option value="openai">OpenAI</option><option value="huggingface">Hugging Face</option></select>
+  </label>
+  <label>Model <select id="model"></select></label>
+  <label><span id="keyLabel">API key</span><input id="apiKey" type="password" placeholder="sk-… or hf_…"></label>
+  <p class="hint">Your key is saved only in this browser (localStorage) and sent with each request to the app's serverless function, which forwards it to the provider. It is never stored on the server.</p>
+  <div class="row"><button id="clearKey">Clear key</button><button id="saveSettings" class="primary">Save</button></div>
+</dialog>
+
+<dialog id="cost" class="wide">
+  <div class="row between"><h2>Token cost calculator</h2><button id="closeCost">✕</button></div>
+  <div id="kpis" class="kpis"></div>
+  <div class="row"><label>View <select id="costView"><option value="day">Day-wise</option><option value="hour">Hour-wise (last 48h)</option></select></label>
+    <button id="editPrices">Edit prices</button><button id="resetUsage" class="danger">Reset usage</button></div>
+  <div id="chart"></div>
+  <table id="costTable"></table>
+  <h3>By model & pipeline step</h3>
+  <table id="stepTable"></table>
+  <div id="priceEditor" hidden>
+    <h3>Prices (USD per 1M tokens)</h3><table id="priceTable"></table>
+    <button id="savePrices" class="primary">Save prices</button>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
