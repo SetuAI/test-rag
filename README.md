@@ -1,31 +1,36 @@
-# test-rag — Agentic RAG over HR & IT Policies
+# test-rag — Agentic RAG examples
 
-A runnable agentic RAG assistant for employee HR and IT policy questions. It has a plain JavaScript UI and a Vercel serverless backend.
+Two runnable agentic RAG applications, each with a JavaScript UI and Vercel serverless backend, plus a Google Colab notebook.
 
-## Features
-- **Bring your own key**: works with an OpenAI API key or a Hugging Face token (Inference Providers). The key is kept in your browser's localStorage and is never stored on the server.
-- **Agentic pipeline** (`api/chat.js`):
-  1. **Router**: classifies the question as HR / IT / BOTH / out of scope and writes standalone search queries.
-  2. **Retriever**: BM25 search over policy sections, filtered by domain.
-  3. **Grader**: the LLM keeps only the passages that are relevant.
-  4. **Rewriter**: if nothing is relevant, rewrites the query and retries once.
-  5. **Answer**: a grounded answer with `[n]` citations plus 3 predicted follow-up questions.
-- **Predictive questions**: autocomplete while typing (↑/↓, Tab, Enter), starter questions, and follow-up chips after each answer.
-- **Past conversations**: a ChatGPT-style sidebar (stored in localStorage).
-- **Token cost calculator**: input and output tokens per pipeline step and model, with costs broken down day-wise and hour-wise. Prices are editable.
+| | Live app | Code | Documents |
+|---|---|---|---|
+| 🛢️ **SafeOps: Oil & Gas HSE** | https://test-example-oil-gas.vercel.app | [`oil-gas/`](oil-gas/) | [`oil-gas/docs/`](oil-gas/docs/): HSE manual, permit-to-work, confined space, hot work, OSHA PSM, API RP 75/SEMS, SDS for H2S, methane, crude oil, methanol |
+| 🏢 **PolicyPal: HR & IT policies** | https://test-rag-exampledb.vercel.app | repo root (`api/`, `public/`, `scripts/`) | [`docs/`](docs/): leave, remote work, conduct, travel, benefits, IT security, devices, VPN & support |
 
-## Documents
-Sample policies are in `docs/hr` and `docs/it`. To use your own, add Markdown files with `# Title` and `## Section` headings, then run:
+## 📓 Colab notebook (start here to learn)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SetuAI/test-rag/blob/master/notebooks/SafeOps_Oil_Gas_Agentic_RAG.ipynb)
+
+[`notebooks/SafeOps_Oil_Gas_Agentic_RAG.ipynb`](notebooks/SafeOps_Oil_Gas_Agentic_RAG.ipynb) rebuilds the oil & gas pipeline in Python, one cell per step: ingest → BM25 index → route → retrieve → grade → rewrite → answer with citations → token cost by day and hour → a Gradio chat UI. Run all cells and paste an OpenAI key or a Hugging Face token when asked.
+
+## How the agent works
+1. **Route**: the LLM picks the document domains, writes search queries, and flags safety-critical questions.
+2. **Retrieve**: BM25 keyword search over the document sections.
+3. **Grade**: the LLM keeps only the relevant sections.
+4. **Rewrite**: if nothing is relevant, it rewrites the query and retries once.
+5. **Answer**: a grounded answer with `[n]` citations and 3 predicted follow-up questions.
+
+Every LLM call's input and output tokens are logged, and the cost calculator shows the breakdown by step, model, day and hour.
+
+## Run the web apps yourself
 ```bash
-npm run ingest   # writes api/_index.json (also runs on every Vercel build)
+git clone https://github.com/SetuAI/test-rag && cd test-rag
+npm i -g vercel
+cd oil-gas && vercel dev        # Oil & gas app → http://localhost:3000
+# or, from the repo root:  vercel dev   (HR & IT app)
 ```
+No API keys are stored anywhere. Each user enters their own OpenAI key or Hugging Face token in the app's Settings, and it is kept in their browser.
 
-## Run locally
-```bash
-npm i -g vercel && vercel dev   # open http://localhost:3000
-```
+## Use your own documents
+Add Markdown files with a `# Title` and `## Section` headings to a domain folder (for example `oil-gas/docs/permits/`), then run `npm run ingest` or redeploy. The oil & gas app also accepts PDF, MD and TXT uploads directly in the browser.
 
-## Deploy
-```bash
-vercel --prod
-```
+> The documents are samples written for teaching and demos. They are not real company procedures.

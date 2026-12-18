@@ -1,0 +1,8 @@
+{
+  "name": "test-rag",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agentic RAG assistant over HR and IT policies",
+  "scripts": { "ingest": "node scripts/ingest.mjs", "build": "node scripts/ingest.mjs", "dev": "vercel dev" },
+  "engines": { "node": ">=20" }
+}

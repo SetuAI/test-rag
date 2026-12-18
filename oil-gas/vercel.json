@@ -1,0 +1,1 @@
+{ "buildCommand": "node scripts/ingest.mjs", "outputDirectory": "public" }
